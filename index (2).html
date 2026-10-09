@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>CU Skill — Covenant University</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --p:#6C3DE8;--pd:#4A25C8;--pdeep:#2D0FA3;--pl:#EDE9FD;--pm:#A899F0;
+  --w:#fff;--g50:#F8F7FF;--g100:#F0EEF9;--g200:#E0DCFA;--g300:#C8C4E0;
+  --g500:#7B779A;--g700:#3D3A52;--g900:#1A1730;
+  --gold:#F0A500;--green:#16A34A;--red:#DC2626;
+}
+body{font-family:Inter,system-ui,sans-serif;background:var(--g50);color:var(--g900);min-height:100vh}
+.hidden{display:none!important}
+#app-nav{position:sticky;top:0;z-index:50;background:var(--w);border-bottom:1px solid var(--g100);display:flex;align-items:center;justify-content:space-between;padding:.65rem 1.5rem}
+.logo{display:flex;align-items:center;gap:8px;cursor:pointer;text-decoration:none}
+.logo-box{width:32px;height:32px;background:var(--pd);border-radius:8px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:13px}
+.logo-text{font-weight:800;font-size:16px;color:var(--pd)}
+.nav-links{display:flex;gap:2px;align-items:center;flex-wrap:wrap}
+.nav-btn{padding:6px 11px;border-radius:8px;border:none;cursor:pointer;font-size:13px;font-weight:500;background:transparent;color:var(--g500);font-family:inherit}
+.nav-btn.active{font-weight:700;background:var(--pl);color:var(--pd)}
+.nav-btn:hover{background:var(--g100)}
+.btn{padding:9px 22px;border-radius:10px;font-weight:700;font-size:14px;cursor:pointer;border:none;font-family:inherit;transition:opacity .15s}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn-pri{background:var(--p);color:#fff}
+.btn-pri:hover:not(:disabled){background:var(--pd)}
+.btn-out{background:transparent;border:1.5px solid var(--p);color:var(--p)}
+.btn-out:hover{background:var(--pl)}
+.btn-white{background:#fff;color:var(--pd)}
+.btn-ghost{background:transparent;color:var(--g500)}
+.btn-lg{padding:12px 32px;font-size:15px}
+.btn-block{width:100%;padding:11px;font-size:15px}
+.card{background:var(--w);border-radius:14px;border:1.5px solid var(--g100);padding:1rem}
+.field{margin-bottom:14px}
+.field label{display:block;font-size:13px;font-weight:700;color:var(--g700);margin-bottom:5px}
+.field input,.field select,.field textarea{width:100%;padding:10px 13px;border-radius:9px;border:1.5px solid var(--g300);font-size:14px;outline:none;font-family:inherit;background:#fff;color:var(--g900)}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--p)}
+.field .hint{font-size:11px;color:var(--g500);margin-top:4px}
+.badge{font-size:11px;font-weight:700;padding:3px 10px;border-radius:20px;display:inline-block}
+.badge-purple{background:var(--pl);color:var(--pd)}
+.badge-gold{background:#FFF7E0;color:#92400E}
+.badge-green{background:#DCFCE7;color:#166534}
+.badge-red{background:#FEE2E2;color:var(--red)}
+.av{border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0;background:var(--pl);color:var(--pd)}
+#toast{position:fixed;bottom:80px;left:50%;transform:translateX(-50%);background:var(--pd);color:#fff;padding:10px 22px;border-radius:10px;font-size:14px;font-weight:700;z-index:999;white-space:nowrap;box-shadow:0 4px 20px rgba(0,0,0,.2)}
+.err-box{color:var(--red);font-size:13px;background:#FEF2F2;padding:8px 12px;border-radius:8px;margin-bottom:12px}
+.ok-box{color:var(--green);font-size:13px;background:#DCFCE7;padding:10px 12px;border-radius:8px;margin-bottom:12px;line-height:1.6}
+.skill-card{background:var(--w);border:1.5px solid var(--g100);border-radius:14px;padding:1rem;cursor:pointer;display:flex;flex-direction:column;gap:8px;transition:box-shadow .15s}
+.skill-card:hover{box-shadow:0 4px 24px var(--pl)}
+.skill-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
+.page{padding:1.5rem;max-width:900px;margin:0 auto}
+.hero-grad{background:linear-gradient(140deg,var(--pdeep) 0%,var(--p) 100%);color:#fff}
+.modal-bg{position:fixed;inset:0;background:rgba(26,23,48,.55);display:flex;align-items:center;justify-content:center;z-index:200;padding:1rem}
+.modal-box{background:#fff;border-radius:20px;max-width:460px;width:100%;max-height:92vh;overflow-y:auto;box-shadow:0 20px 60px rgba(108,61,232,.18)}
+.modal-inner{padding:1.5rem}
+.spin{display:inline-block;width:16px;height:16px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin .6s linear infinite;vertical-align:middle;margin-right:6px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.stars{color:var(--gold);font-size:13px}
+.stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}
+.stat-card{background:var(--w);border-radius:14px;padding:1rem;border:1px solid var(--g100);text-align:center}
+.booking-item{background:var(--w);border-radius:14px;padding:1rem 1.25rem;border:1px solid var(--g100);display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.fee-box{background:var(--pl);border-radius:12px;padding:1rem}
+.fee-row{display:flex;justify-content:space-between;font-size:13px;color:var(--g700);margin-bottom:6px}
+.fee-total{display:flex;justify-content:space-between;font-weight:800;color:var(--pd);border-top:1px solid var(--pm);padding-top:8px;margin-top:4px}
+.how-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;max-width:680px;margin:0 auto}
+.how-card{background:var(--w);border-radius:14px;padding:1.5rem 1rem;border:1px solid var(--g100);text-align:center}
+/* OTP boxes */
+.otp-wrap{display:flex;gap:10px;justify-content:center;margin:20px 0}
+.otp-box{width:46px;height:56px;text-align:center;font-size:24px;font-weight:800;border-radius:10px;border:2px solid var(--g300);outline:none;font-family:inherit;color:var(--pd);background:#fff;transition:border-color .15s}
+.otp-box:focus{border-color:var(--p)}
+/* Progress bar */
+.prog{display:flex;align-items:center;gap:8px;margin-bottom:24px}
+.prog-step{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;flex-shrink:0}
+.prog-line{flex:1;height:3px;border-radius:2px;background:var(--g200)}
+.prog-line.done{background:var(--p)}
+@media(max-width:600px){
+  #app-nav{flex-direction:column;gap:8px;padding:.75rem 1rem}
+  .nav-links{justify-content:center}
+  .btn-lg{padding:11px 20px;font-size:14px}
+  .otp-box{width:40px;height:50px;font-size:20px}
+}
+</style>
+</head>
+<body>
+
+<nav id="app-nav" class="hidden">
+  <a class="logo" onclick="showPage('dashboard')">
+    <div class="logo-box">CS</div>
+    <span class="logo-text">CU Skill</span>
+  </a>
+  <div class="nav-links">
+    <button class="nav-btn" id="nav-dashboard" onclick="showPage('dashboard')">🏠 Home</button>
+    <button class="nav-btn" id="nav-browse" onclick="showPage('browse')">🔍 Explore</button>
+    <button class="nav-btn" id="nav-bookings" onclick="showPage('bookings')">📅 Bookings</button>
+    <button class="nav-btn" id="nav-list" onclick="showPage('list')">📚 Teach</button>
+    <button class="nav-btn" onclick="signOut()">Sign out</button>
+  </div>
+</nav>
+
+<div id="toast" class="hidden"></div>
+
+<div id="modal" class="modal-bg hidden" onclick="closeModal(event)">
+  <div class="modal-box"><div class="modal-inner" id="modal-inner"></div></div>
+</div>
+
+<!-- ═══════════════════════════════════════ LANDING ═══════════════════════ -->
+<div id="page-landing">
+  <nav style="display:flex;align-items:center;justify-content:space-between;padding:.75rem 1.5rem;background:#fff;border-bottom:1px solid var(--g100)">
+    <div class="logo"><div class="logo-box">CS</div><span class="logo-text">CU Skill</span></div>
+    <div style="display:flex;gap:10px">
+      <button class="btn btn-out" onclick="showPage('login')">Log in</button>
+      <button class="btn btn-pri" onclick="showPage('signup')">Sign up</button>
+    </div>
+  </nav>
+  <div class="hero-grad" style="padding:4rem 2rem 3rem;text-align:center">
+    <div style="display:inline-block;background:rgba(255,255,255,.14);border-radius:20px;padding:4px 14px;font-size:12px;font-weight:700;margin-bottom:20px">
+      🎓 Covenant University · @stu.cu.edu.ng only
+    </div>
+    <h1 style="font-size:clamp(26px,5vw,46px);font-weight:800;line-height:1.15;max-width:600px;margin:0 auto 16px">
+      Learn anything from a fellow <span style="color:#C4B5FD">CU student</span>
+    </h1>
+    <p style="font-size:16px;opacity:.85;max-width:460px;margin:0 auto 32px;line-height:1.7">
+      CU Skill connects Covenant University students to share knowledge, book peer sessions, and earn — all within campus.
+    </p>
+    <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap">
+      <button class="btn btn-white btn-lg" onclick="showPage('signup')">Get started free</button>
+      <button class="btn btn-lg" style="border:1.5px solid rgba(255,255,255,.5);color:#fff;background:transparent" onclick="showPage('browse-public')">Browse skills</button>
+    </div>
+  </div>
+  <div style="display:flex;justify-content:center;gap:3rem;flex-wrap:wrap;padding:2rem;background:#fff;border-bottom:1px solid var(--g100)">
+    <div style="text-align:center"><p style="font-size:22px;font-weight:800;color:var(--pd)">120+</p><p style="font-size:12px;color:var(--g500)">Active tutors</p></div>
+    <div style="text-align:center"><p style="font-size:22px;font-weight:800;color:var(--pd)">40+</p><p style="font-size:12px;color:var(--g500)">Skill categories</p></div>
+    <div style="text-align:center"><p style="font-size:22px;font-weight:800;color:var(--pd)">₦500</p><p style="font-size:12px;color:var(--g500)">Avg. price/hr</p></div>
+    <div style="text-align:center"><p style="font-size:22px;font-weight:800;color:var(--pd)">4.9★</p><p style="font-size:12px;color:var(--g500)">Avg. rating</p></div>
+  </div>
+  <div style="padding:3rem 2rem;text-align:center">
+    <p style="font-size:11px;font-weight:700;color:var(--p);letter-spacing:2px;text-transform:uppercase;margin-bottom:8px">How it works</p>
+    <h2 style="font-size:22px;font-weight:800;color:var(--g900);margin-bottom:28px">Three steps to learn or earn</h2>
+    <div class="how-grid">
+      <div class="how-card"><div style="font-size:28px;margin-bottom:10px">🎓</div><p style="font-weight:800;font-size:14px;color:var(--g900);margin-bottom:6px">Sign up with CU email</p><p style="font-size:13px;color:var(--g500);line-height:1.6">Only @stu.cu.edu.ng — verify with a code sent to your inbox</p></div>
+      <div class="how-card"><div style="font-size:28px;margin-bottom:10px">🔍</div><p style="font-weight:800;font-size:14px;color:var(--g900);margin-bottom:6px">Find or list a skill</p><p style="font-size:13px;color:var(--g500);line-height:1.6">Browse peers or post your own skill and set your naira rate</p></div>
+      <div class="how-card"><div style="font-size:28px;margin-bottom:10px">📅</div><p style="font-weight:800;font-size:14px;color:var(--g900);margin-bottom:6px">Book & meet on campus</p><p style="font-size:13px;color:var(--g500);line-height:1.6">Schedule a session, pay securely and review your tutor after</p></div>
+    </div>
+  </div>
+  <div style="padding:0 2rem 3rem">
+    <p style="font-size:11px;font-weight:700;color:var(--p);letter-spacing:2px;text-transform:uppercase;margin-bottom:8px;text-align:center">Popular</p>
+    <h2 style="font-size:22px;font-weight:800;color:var(--g900);margin-bottom:22px;text-align:center">Skills on campus right now</h2>
+    <div id="landing-skills" class="skill-grid" style="max-width:900px;margin:0 auto"></div>
+    <div style="text-align:center;margin-top:22px">
+      <button class="btn btn-out" onclick="showPage('browse-public')">See all skills →</button>
+    </div>
+  </div>
+  <div class="hero-grad" style="margin:0 1.5rem 2rem;border-radius:18px;padding:3rem 2rem;text-align:center">
+    <h2 style="font-size:22px;font-weight:800;margin-bottom:8px">Ready to share what you know?</h2>
+    <p style="opacity:.85;margin-bottom:24px;font-size:15px">Post your first skill in under 2 minutes and start earning from campus</p>
+    <button class="btn btn-white btn-lg" onclick="showPage('signup')">Start teaching →</button>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════ LOGIN ═════════════════════════ -->
+<div id="page-login" class="hidden" style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:2rem;background:var(--g50)">
+  <div style="width:100%;max-width:420px">
+    <div class="logo" style="margin-bottom:32px" onclick="showPage('landing')">
+      <div class="logo-box">CS</div><span class="logo-text">CU Skill</span>
+    </div>
+    <div class="card" style="box-shadow:0 4px 40px var(--pl);padding:2rem">
+      <h2 style="font-size:22px;font-weight:800;margin-bottom:4px">Welcome back</h2>
+      <p style="font-size:13px;color:var(--g500);margin-bottom:22px">Sign in to your CU Skill account</p>
+      <div class="field"><label>CU Email</label><input id="login-email" type="email" placeholder="you@stu.cu.edu.ng"/></div>
+      <div class="field">
+        <label style="display:flex;justify-content:space-between">Password
+          <a href="#" onclick="showPage('forgot')" style="color:var(--p);font-weight:600;font-size:12px">Forgot password?</a>
+        </label>
+        <input id="login-pass" type="password" placeholder="••••••••"/>
+      </div>
+      <div id="login-err" class="err-box hidden"></div>
+      <button class="btn btn-pri btn-block" id="login-btn" onclick="doLogin()">Sign in →</button>
+      <p style="text-align:center;font-size:13px;color:var(--g500);margin-top:14px">No account? <a href="#" onclick="showPage('signup')" style="color:var(--p);font-weight:700">Sign up</a></p>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════ SIGNUP STEP 1 ═════════════════ -->
+<div id="page-signup" class="hidden" style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:2rem;background:var(--g50)">
+  <div style="width:100%;max-width:420px">
+    <div class="logo" style="margin-bottom:32px" onclick="showPage('landing')">
+      <div class="logo-box">CS</div><span class="logo-text">CU Skill</span>
+    </div>
+    <div class="card" style="box-shadow:0 4px 40px var(--pl);padding:2rem">
+      <!-- Progress -->
+      <div class="prog">
+        <div class="prog-step" style="background:var(--p);color:#fff">1</div>
+        <div class="prog-line"></div>
+        <div class="prog-step" style="background:var(--g200);color:var(--g500)">2</div>
+      </div>
+      <h2 style="font-size:22px;font-weight:800;margin-bottom:4px">Create your account</h2>
+      <p style="font-size:13px;color:var(--g500);margin-bottom:6px">Covenant University students only</p>
+      <div style="background:var(--pl);border-radius:8px;padding:8px 12px;font-size:12px;color:var(--pd);font-weight:600;margin-bottom:18px">
+        📧 A 6-digit code will be sent to your CU email to verify your identity
+      </div>
+      <div class="field"><label>Full Name</label><input id="signup-name" type="text" placeholder="e.g. Ade Okafor"/></div>
+      <div class="field">
+        <label>CU Email</label>
+        <input id="signup-email" type="email" placeholder="you@stu.cu.edu.ng"/>
+        <p class="hint">⚠️ Must be your official @stu.cu.edu.ng school email</p>
+      </div>
+      <div class="field"><label>Password</label><input id="signup-pass" type="password" placeholder="At least 6 characters"/></div>
+      <div id="signup-err" class="err-box hidden"></div>
+      <button class="btn btn-pri btn-block" id="signup-btn" onclick="doSignup()">Send verification code →</button>
+      <p style="text-align:center;font-size:13px;color:var(--g500);margin-top:14px">Already have one? <a href="#" onclick="showPage('login')" style="color:var(--p);font-weight:700">Sign in</a></p>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════ SIGNUP STEP 2 — OTP ═══════════ -->
+<div id="page-verify" class="hidden" style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:2rem;background:var(--g50)">
+  <div style="width:100%;max-width:420px">
+    <div class="logo" style="margin-bottom:32px">
+      <div class="logo-box">CS</div><span class="logo-text">CU Skill</span>
+    </div>
+    <div class="card" style="box-shadow:0 4px 40px var(--pl);padding:2rem">
+      <!-- Progress -->
+      <div class="prog">
+        <div class="prog-step" style="background:var(--green);color:#fff">✓</div>
+        <div class="prog-line done"></div>
+        <div class="prog-step" style="background:var(--p);color:#fff">2</div>
+      </div>
+      <div style="text-align:center;margin-bottom:20px">
+        <div style="font-size:48px;margin-bottom:12px">📧</div>
+        <h2 style="font-size:20px;font-weight:800;color:var(--g900);margin-bottom:8px">Check your CU email</h2>
+        <p style="font-size:13px;color:var(--g500);line-height:1.6">We sent a <strong>6-digit verification code</strong> to</p>
+        <p style="font-size:14px;font-weight:800;color:var(--pd);margin-top:4px" id="verify-email-show"></p>
+        <p style="font-size:12px;color:var(--g500);margin-top:6px">Check your inbox and spam folder · expires in 10 mins</p>
+      </div>
+      <!-- 6 OTP boxes -->
+      <div class="otp-wrap" id="otp-wrap">
+        <input class="otp-box" maxlength="1" inputmode="numeric" pattern="[0-9]" onkeyup="otpKey(event,this,0)"/>
+        <input class="otp-box" maxlength="1" inputmode="numeric" pattern="[0-9]" onkeyup="otpKey(event,this,1)"/>
+        <input class="otp-box" maxlength="1" inputmode="numeric" pattern="[0-9]" onkeyup="otpKey(event,this,2)"/>
+        <input class="otp-box" maxlength="1" inputmode="numeric" pattern="[0-9]" onkeyup="otpKey(event,this,3)"/>
+        <input class="otp-box" maxlength="1" inputmode="numeric" pattern="[0-9]" onkeyup="otpKey(event,this,4)"/>
+        <input class="otp-box" maxlength="1" inputmode="numeric" pattern="[0-9]" onkeyup="otpKey(event,this,5)"/>
+      </div>
+      <div id="verify-err" class="err-box hidden"></div>
+      <button class="btn btn-pri btn-block" id="verify-btn" onclick="doVerifyOTP()">Verify & create account →</button>
+      <p style="text-align:center;font-size:13px;color:var(--g500);margin-top:14px">
+        Didn't receive it? <span onclick="resendOTP()" style="color:var(--p);font-weight:700;cursor:pointer" id="resend-txt">Resend code</span>
+      </p>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════ FORGOT PASSWORD ═══════════════ -->
+<div id="page-forgot" class="hidden" style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:2rem;background:var(--g50)">
+  <div style="width:100%;max-width:420px">
+    <div class="logo" style="margin-bottom:32px" onclick="showPage('landing')">
+      <div class="logo-box">CS</div><span class="logo-text">CU Skill</span>
+    </div>
+    <div class="card" style="box-shadow:0 4px 40px var(--pl);padding:2rem">
+      <h2 style="font-size:22px;font-weight:800;margin-bottom:4px">Reset password</h2>
+      <p style="font-size:13px;color:var(--g500);margin-bottom:6px">Enter your CU email — we'll send a 6-digit reset code</p>
+      <div style="background:var(--pl);border-radius:8px;padding:8px 12px;font-size:12px;color:var(--pd);font-weight:600;margin-bottom:18px">
+        📧 A code will be sent to your @stu.cu.edu.ng inbox
+      </div>
+      <div class="field"><label>CU Email</label><input id="forgot-email" type="email" placeholder="you@stu.cu.edu.ng"/></div>
+      <div id="forgot-err" class="err-box hidden"></div>
+      <button class="btn btn-pri btn-block" id="forgot-btn" onclick="doForgotPassword()">Send reset code →</button>
+      <p style="text-align:center;font-size:13px;color:var(--g500);margin-top:14px">
+        <a href="#" onclick="showPage('login')" style="color:var(--p);font-weight:700">← Back to sign in</a>
+      </p>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════ RESET OTP + NEW PASSWORD ══════ -->
+<div id="page-reset" class="hidden" style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:2rem;background:var(--g50)">
+  <div style="width:100%;max-width:420px">
+    <div class="logo" style="margin-bottom:32px">
+      <div class="logo-box">CS</div><span class="logo-text">CU Skill</span>
+    </div>
+    <div class="card" style="box-shadow:0 4px 40px var(--pl);padding:2rem">
+      <div style="text-align:center;margin-bottom:20px">
+        <div style="font-size:40px;margin-bottom:10px">🔑</div>
+        <h2 style="font-size:20px;font-weight:800;color:var(--g900);margin-bottom:6px">Enter your reset code</h2>
+        <p style="font-size:13px;color:var(--g500)">Check your CU email inbox for the 6-digit code</p>
+      </div>
+      <div class="otp-wrap">
+        <input class="otp-box" maxlength="1" inputmode="numeric" onkeyup="otpKey(event,this,0,'reset-otp-wrap')"/>
+        <input class="otp-box" maxlength="1" inputmode="numeric" onkeyup="otpKey(event,this,1,'reset-otp-wrap')"/>
+        <input class="otp-box" maxlength="1" inputmode="numeric" onkeyup="otpKey(event,this,2,'reset-otp-wrap')"/>
+        <input class="otp-box" maxlength="1" inputmode="numeric" onkeyup="otpKey(event,this,3,'reset-otp-wrap')"/>
+        <input class="otp-box" maxlength="1" inputmode="numeric" onkeyup="otpKey(event,this,4,'reset-otp-wrap')"/>
+        <input class="otp-box" maxlength="1" inputmode="numeric" onkeyup="otpKey(event,this,5,'reset-otp-wrap')"/>
+      </div>
+      <div id="reset-otp-wrap" style="display:none"></div>
+      <div class="field" style="margin-top:4px"><label>New Password</label><input id="reset-pass" type="password" placeholder="At least 6 characters"/></div>
+      <div class="field"><label>Confirm Password</label><input id="reset-pass2" type="password" placeholder="Repeat your password"/></div>
+      <div id="reset-err" class="err-box hidden"></div>
+      <button class="btn btn-pri btn-block" id="reset-btn" onclick="doResetPassword()">Update password →</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════ DASHBOARD ════════════════════ -->
+<div id="page-dashboard" class="hidden page">
+  <div class="hero-grad" style="border-radius:16px;padding:1.5rem;margin-bottom:22px">
+    <p style="font-size:13px;opacity:.8;margin-bottom:4px">Welcome back 👋</p>
+    <h2 style="font-size:22px;font-weight:800" id="dash-name">CU Student</h2>
+    <p style="font-size:13px;opacity:.75;margin-top:2px" id="dash-email"></p>
+  </div>
+  <div class="stat-grid" style="margin-bottom:22px">
+    <div class="stat-card"><div style="font-size:22px;margin-bottom:4px">📅</div><p style="font-size:20px;font-weight:800;color:var(--pd)" id="stat-bookings">0</p><p style="font-size:11px;color:var(--g500)">Bookings made</p></div>
+    <div class="stat-card"><div style="font-size:22px;margin-bottom:4px">📚</div><p style="font-size:20px;font-weight:800;color:var(--pd)" id="stat-skills">0</p><p style="font-size:11px;color:var(--g500)">Skills listed</p></div>
+    <div class="stat-card"><div style="font-size:22px;margin-bottom:4px">💰</div><p style="font-size:20px;font-weight:800;color:var(--pd)" id="stat-earned">₦0</p><p style="font-size:11px;color:var(--g500)">Earned so far</p></div>
+    <div class="stat-card"><div style="font-size:22px;margin-bottom:4px">⭐</div><p style="font-size:20px;font-weight:800;color:var(--pd)">—</p><p style="font-size:11px;color:var(--g500)">Your rating</p></div>
+  </div>
+  <h3 style="font-size:14px;font-weight:700;color:var(--g700);margin-bottom:12px">Quick actions</h3>
+  <div style="display:flex;gap:10px;flex-wrap:wrap">
+    <button class="btn btn-pri" onclick="showPage('browse')">🔍 Browse skills</button>
+    <button class="btn btn-out" onclick="showPage('list')">+ List a skill</button>
+    <button class="btn btn-out" onclick="showPage('bookings')">📅 My bookings</button>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════ BROWSE (auth) ════════════════ -->
+<div id="page-browse" class="hidden" style="max-width:960px;margin:0 auto;padding:1.5rem">
+  <h1 style="font-size:22px;font-weight:800;margin-bottom:4px">Browse skills</h1>
+  <p style="font-size:14px;color:var(--g500);margin-bottom:18px">Find your next tutor from the CU community</p>
+  <input id="browse-q" oninput="renderBrowse()" placeholder="Search skills or tutors…" style="width:100%;max-width:400px;padding:10px 14px;border-radius:10px;border:1.5px solid var(--g300);font-size:14px;margin-bottom:14px;outline:none;font-family:inherit"/>
+  <div id="cat-filters" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:22px"></div>
+  <div id="browse-loading" style="color:var(--g500);font-size:14px">Loading skills…</div>
+  <div id="browse-grid" class="skill-grid hidden"></div>
+  <div id="browse-empty" class="hidden" style="color:var(--g500);font-size:14px;padding:2rem 0">No skills match your search.</div>
+</div>
+
+<!-- ═══════════════════════════════════════ BROWSE (public) ══════════════ -->
+<div id="page-browse-public" class="hidden" style="max-width:960px;margin:0 auto;padding:1.5rem">
+  <nav style="display:flex;align-items:center;justify-content:space-between;margin-bottom:24px">
+    <div class="logo" onclick="showPage('landing')"><div class="logo-box">CS</div><span class="logo-text">CU Skill</span></div>
+    <div style="display:flex;gap:10px">
+      <button class="btn btn-out" onclick="showPage('login')">Log in</button>
+      <button class="btn btn-pri" onclick="showPage('signup')">Sign up</button>
+    </div>
+  </nav>
+  <h1 style="font-size:22px;font-weight:800;margin-bottom:4px">Browse skills</h1>
+  <p style="font-size:14px;color:var(--g500);margin-bottom:18px">Sign up to book any of these sessions</p>
+  <div id="pub-browse-grid" class="skill-grid"></div>
+</div>
+
+<!-- ═══════════════════════════════════════ BOOKINGS ════════════════════ -->
+<div id="page-bookings" class="hidden page">
+  <h1 style="font-size:22px;font-weight:800;margin-bottom:4px">My bookings</h1>
+  <p style="font-size:14px;color:var(--g500);margin-bottom:22px">Sessions you've requested as a student</p>
+  <div id="bookings-loading" style="color:var(--g500);font-size:14px">Loading…</div>
+  <div id="bookings-list" style="display:flex;flex-direction:column;gap:12px"></div>
+  <div id="bookings-empty" class="hidden" style="color:var(--g500);font-size:14px">You haven't booked any sessions yet. <a href="#" onclick="showPage('browse')" style="color:var(--p);font-weight:700">Browse skills →</a></div>
+</div>
+
+<!-- ═══════════════════════════════════════ LIST A SKILL ════════════════ -->
+<div id="page-list" class="hidden page" style="max-width:540px">
+  <h1 style="font-size:22px;font-weight:800;margin-bottom:4px">List a skill</h1>
+  <p style="font-size:14px;color:var(--g500);margin-bottom:22px">Share what you know and start earning on campus</p>
+  <div class="field"><label>Skill title</label><input id="list-title" placeholder="e.g. Python for beginners"/></div>
+  <div class="field">
+    <label>Category</label>
+    <select id="list-cat">
+      <option value="tech">Tech</option><option value="languages">Languages</option>
+      <option value="design">Design</option><option value="academics">Academics</option>
+      <option value="music">Music</option><option value="arts">Arts</option>
+      <option value="fitness">Fitness</option><option value="soft_skills">Soft Skills</option>
+      <option value="creative">Creative</option><option value="other">Other</option>
+    </select>
+  </div>
+  <div class="field"><label>Your price (₦/hr)</label><input id="list-price" type="number" placeholder="e.g. 800"/><p class="hint">You receive 88% — we take a 12% platform fee</p></div>
+  <div class="field"><label>Description</label><textarea id="list-desc" rows="4" placeholder="Describe what you'll teach, your experience, and what students will gain…"></textarea></div>
+  <div id="list-err" class="err-box hidden"></div>
+  <button class="btn btn-pri btn-block" id="list-btn" onclick="doListSkill()">Publish listing →</button>
+</div>
+
+<script>
+const{createClient}=supabase;
+const sb=createClient(
+  'https://pfhtzisoqacxcoofvgkw.supabase.co',
+  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBmaHR6aXNvcWFjeGNvb2Z2Z2t3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMTM1NTUsImV4cCI6MjA5NzY4OTU1NX0.KVHIN-Jqgo5chKTaBRS_Fynut9vZyMLxzMlVjScoyyI'
+);
+
+let currentUser=null;
+let allSkills=[];
+let activeCat='All';
+let pendingSignup={name:'',email:'',pass:''};
+let forgotEmail='';
+const CATS=['All','Tech','Languages','Design','Academics','Music','Arts','Fitness','Soft Skills','Creative','Other'];
+
+// ── helpers ──────────────────────────────────────────────────────────────────
+function showToast(msg,dur=3000){
+  const t=document.getElementById('toast');
+  t.textContent=msg;t.classList.remove('hidden');
+  setTimeout(()=>t.classList.add('hidden'),dur);
+}
+function showErr(id,msg){const e=document.getElementById(id);e.textContent=msg;e.classList.remove('hidden');}
+function hideErr(id){document.getElementById(id).classList.add('hidden');}
+function setBtn(id,loading,text){
+  const b=document.getElementById(id);b.disabled=loading;
+  b.innerHTML=loading?`<span class="spin"></span>Please wait…`:text;
+}
+function av(i,sz=36){return`<div class="av" style="width:${sz}px;height:${sz}px;font-size:${sz*.33}px">${i}</div>`;}
+function stars(n){return`<span class="stars">${'★'.repeat(Math.floor(n))}<span style="color:var(--g500);font-size:11px"> ${n}</span></span>`;}
+function pill(s){
+  const m={confirmed:'badge-purple',pending:'badge-gold',completed:'badge-green',cancelled:'badge-red'};
+  return`<span class="badge ${m[s]||'badge-purple'}">${s}</span>`;
+}
+function initials(name){if(!name)return'CU';return name.split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2);}
+function getOTP(wrapId='otp-wrap'){
+  return[...document.getElementById(wrapId).querySelectorAll('.otp-box')].map(i=>i.value).join('');
+}
+
+// ── OTP keyboard navigation ──────────────────────────────────────────────────
+function otpKey(e,el,idx,wrapId='otp-wrap'){
+  const boxes=[...document.getElementById(wrapId).querySelectorAll('.otp-box')];
+  if(e.key==='Backspace'&&!el.value&&idx>0){boxes[idx-1].focus();return;}
+  if(el.value&&idx<5){boxes[idx+1].focus();}
+  // Auto-submit on last digit
+  if(idx===5&&el.value){
+    if(wrapId==='otp-wrap') doVerifyOTP();
+  }
+}
+
+// ── routing ──────────────────────────────────────────────────────────────────
+const AUTH_PAGES=['dashboard','browse','bookings','list'];
+function showPage(page){
+  document.querySelectorAll('[id^="page-"]').forEach(e=>e.classList.add('hidden'));
+  document.getElementById('app-nav').classList.add('hidden');
+  if(AUTH_PAGES.includes(page)&&!currentUser){showPage('login');return;}
+  const el=document.getElementById(`page-${page}`);
+  if(!el)return;
+  el.classList.remove('hidden');
+  if(AUTH_PAGES.includes(page)){
+    document.getElementById('app-nav').classList.remove('hidden');
+    document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+    const nb=document.getElementById(`nav-${page}`);
+    if(nb)nb.classList.add('active');
+  }
+  if(page==='browse')loadBrowse();
+  if(page==='browse-public')loadPublicBrowse();
+  if(page==='bookings')loadBookings();
+  if(page==='dashboard')loadDashboard();
+  if(page==='landing')loadLandingSkills();
+}
+
+// ── SIGNUP: step 1 — send OTP code ───────────────────────────────────────────
+async function doSignup(){
+  hideErr('signup-err');
+  const name=document.getElementById('signup-name').value.trim();
+  const email=document.getElementById('signup-email').value.trim().toLowerCase();
+  const pass=document.getElementById('signup-pass').value;
+  if(!name||!email||!pass){showErr('signup-err','Please fill in all fields.');return;}
+  if(!email.endsWith('@stu.cu.edu.ng')){showErr('signup-err','Only @stu.cu.edu.ng email addresses are allowed.');return;}
+  if(pass.length<6){showErr('signup-err','Password must be at least 6 characters.');return;}
+
+  setBtn('signup-btn',true);
+
+  // Step 1: Send OTP code to email using signInWithOtp
+  // This sends a 6-digit {{ .Token }} code, NOT a link
+  const{error}=await sb.auth.signInWithOtp({
+    email,
+    options:{
+      shouldCreateUser:true,
+      data:{full_name:name}
+    }
+  });
+  setBtn('signup-btn',false,'Send verification code →');
+
+  if(error){showErr('signup-err',error.message);return;}
+
+  // Store details for step 2
+  pendingSignup={name,email,pass};
+  document.getElementById('verify-email-show').textContent=email;
+  document.querySelectorAll('#otp-wrap .otp-box').forEach(b=>b.value='');
+  showPage('verify');
+  setTimeout(()=>{
+    const boxes=document.querySelectorAll('#otp-wrap .otp-box');
+    if(boxes[0])boxes[0].focus();
+  },100);
+}
+
+// ── SIGNUP: step 2 — verify OTP then set password ────────────────────────────
+async function doVerifyOTP(){
+  hideErr('verify-err');
+  const token=getOTP('otp-wrap');
+  if(token.length<6){showErr('verify-err','Please enter all 6 digits of your code.');return;}
+
+  setBtn('verify-btn',true);
+
+  // Verify the OTP code — this logs them in
+  const{data,error}=await sb.auth.verifyOtp({
+    email:pendingSignup.email,
+    token,
+    type:'email'
+  });
+  if(error){
+    setBtn('verify-btn',false,'Verify & create account →');
+    showErr('verify-err','Invalid or expired code. Please try again.');
+    return;
+  }
+
+  currentUser=data.user;
+
+  // Now set their password so they can log in with email+password later
+  await sb.auth.updateUser({password:pendingSignup.pass});
+
+  // Create user profile in our users table
+  await sb.from('users').upsert({
+    id:currentUser.id,
+    email:currentUser.email,
+    full_name:pendingSignup.name
+  });
+
+  setBtn('verify-btn',false,'Verify & create account →');
+  showToast('🎉 Welcome to CU Skill, '+pendingSignup.name.split(' ')[0]+'!');
+  showPage('dashboard');
+}
+
+async function resendOTP(){
+  const el=document.getElementById('resend-txt');
+  el.style.opacity='.4';el.style.pointerEvents='none';
+  await sb.auth.signInWithOtp({email:pendingSignup.email,options:{shouldCreateUser:true}});
+  showToast('📧 New code sent to '+pendingSignup.email);
+  setTimeout(()=>{el.style.opacity='1';el.style.pointerEvents='auto';},30000);
+}
+
+// ── LOGIN ────────────────────────────────────────────────────────────────────
+async function doLogin(){
+  hideErr('login-err');
+  const email=document.getElementById('login-email').value.trim().toLowerCase();
+  const pass=document.getElementById('login-pass').value;
+  if(!email||!pass){showErr('login-err','Please fill in all fields.');return;}
+
+  setBtn('login-btn',true);
+  const{data,error}=await sb.auth.signInWithPassword({email,password:pass});
+  setBtn('login-btn',false,'Sign in →');
+
+  if(error){
+    if(error.message.toLowerCase().includes('email not confirmed')){
+      showErr('login-err','Your email is not verified yet. Please check your CU inbox for the 6-digit code and sign up again to verify.');
+    } else {
+      showErr('login-err','Invalid email or password. Please try again.');
+    }
+    return;
+  }
+  currentUser=data.user;
+  await sb.from('users').upsert({
+    id:currentUser.id,email:currentUser.email,
+    full_name:currentUser.user_metadata?.full_name||''
+  });
+  showToast('Welcome back! 👋');
+  showPage('dashboard');
+}
+
+// ── FORGOT PASSWORD ──────────────────────────────────────────────────────────
+async function doForgotPassword(){
+  hideErr('forgot-err');
+  const email=document.getElementById('forgot-email').value.trim().toLowerCase();
+  if(!email){showErr('forgot-err','Please enter your email.');return;}
+  if(!email.endsWith('@stu.cu.edu.ng')){showErr('forgot-err','Please enter your @stu.cu.edu.ng email.');return;}
+
+  setBtn('forgot-btn',true);
+  const{error}=await sb.auth.resetPasswordForEmail(email);
+  setBtn('forgot-btn',false,'Send reset code →');
+
+  if(error){showErr('forgot-err',error.message);return;}
+  forgotEmail=email;
+  showToast('📧 Reset code sent to '+email);
+  showPage('reset');
+  setTimeout(()=>{
+    const boxes=document.querySelectorAll('#page-reset .otp-box');
+    if(boxes[0])boxes[0].focus();
+  },100);
+}
+
+async function doResetPassword(){
+  hideErr('reset-err');
+  const token=[...document.querySelectorAll('#page-reset .otp-box')].map(i=>i.value).join('');
+  const pass=document.getElementById('reset-pass').value;
+  const pass2=document.getElementById('reset-pass2').value;
+  if(token.length<6){showErr('reset-err','Please enter the 6-digit code from your email.');return;}
+  if(pass.length<6){showErr('reset-err','Password must be at least 6 characters.');return;}
+  if(pass!==pass2){showErr('reset-err','Passwords do not match.');return;}
+
+  setBtn('reset-btn',true);
+  // Verify the recovery OTP first
+  const{error:otpErr}=await sb.auth.verifyOtp({
+    email:forgotEmail,token,type:'recovery'
+  });
+  if(otpErr){setBtn('reset-btn',false,'Update password →');showErr('reset-err','Invalid or expired code.');return;}
+
+  const{error}=await sb.auth.updateUser({password:pass});
+  setBtn('reset-btn',false,'Update password →');
+  if(error){showErr('reset-err',error.message);return;}
+  showToast('✅ Password updated! Please sign in.');
+  showPage('login');
+}
+
+async function signOut(){
+  await sb.auth.signOut();currentUser=null;showPage('landing');
+}
+
+// ── dashboard ─────────────────────────────────────────────────────────────────
+async function loadDashboard(){
+  if(!currentUser)return;
+  const meta=currentUser.user_metadata||{};
+  document.getElementById('dash-name').textContent=meta.full_name||'CU Student';
+  document.getElementById('dash-email').textContent=currentUser.email;
+  const{count:bc}=await sb.from('bookings').select('*',{count:'exact',head:true}).eq('student_id',currentUser.id);
+  document.getElementById('stat-bookings').textContent=bc||0;
+  const{count:sc}=await sb.from('skills').select('*',{count:'exact',head:true}).eq('teacher_id',currentUser.id);
+  document.getElementById('stat-skills').textContent=sc||0;
+}
+
+// ── skills ───────────────────────────────────────────────────────────────────
+function skillCardHTML(s,clickable=true){
+  const ini=initials(s.users?.full_name||'CU');
+  const rating=s.avg_rating||4.8;const rv=s.review_count||0;
+  return`<div class="skill-card" onclick="${clickable?`openSkill('${s.id}')`:'showPage(\'signup\')'}">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start">
+      <span class="badge badge-purple">${s.category}</span>
+      <span style="font-size:15px;font-weight:800;color:var(--pd)">₦${Number(s.price_per_hour).toLocaleString()}<span style="font-size:11px;font-weight:400;color:var(--g500)">/hr</span></span>
+    </div>
+    <p style="font-weight:800;font-size:15px;color:var(--g900);line-height:1.3">${s.title}</p>
+    <p style="font-size:12px;color:var(--g500);line-height:1.5">${(s.description||'').slice(0,85)}…</p>
+    <div style="display:flex;align-items:center;gap:8px;margin-top:4px">
+      ${av(ini,28)}
+      <div><p style="font-size:12px;font-weight:700;color:var(--g700)">${s.users?.full_name||'CU Student'}</p></div>
+      <div style="margin-left:auto">${stars(rating)} <span style="font-size:11px;color:var(--g500)">(${rv})</span></div>
+    </div>
+  </div>`;
+}
+
+async function fetchSkills(){
+  const{data}=await sb.from('skills').select('*,users(full_name,bio)').eq('is_active',true).order('created_at',{ascending:false});
+  return data||[];
+}
+
+async function loadBrowse(){
+  document.getElementById('browse-loading').style.display='block';
+  document.getElementById('browse-grid').classList.add('hidden');
+  document.getElementById('browse-empty').classList.add('hidden');
+  allSkills=await fetchSkills();
+  const cf=document.getElementById('cat-filters');
+  cf.innerHTML=CATS.map(c=>`<button onclick="setCat('${c}')" id="cat-${c.replace(/\s/g,'-')}" class="btn ${activeCat===c?'btn-pri':'btn-ghost'}" style="padding:6px 14px;border-radius:20px;font-size:13px">${c}</button>`).join('');
+  document.getElementById('browse-loading').style.display='none';
+  renderBrowse();
+}
+
+function setCat(cat){
+  activeCat=cat;
+  document.querySelectorAll('[id^="cat-"]').forEach(b=>{b.className='btn btn-ghost';b.style.cssText='padding:6px 14px;border-radius:20px;font-size:13px';});
+  const btn=document.getElementById(`cat-${cat.replace(/\s/g,'-')}`);
+  if(btn){btn.className='btn btn-pri';btn.style.cssText='padding:6px 14px;border-radius:20px;font-size:13px';}
+  renderBrowse();
+}
+
+function renderBrowse(){
+  const q=(document.getElementById('browse-q')?.value||'').toLowerCase();
+  const filtered=allSkills.filter(s=>{
+    const catMatch=activeCat==='All'||s.category?.toLowerCase()===activeCat.toLowerCase().replace(/\s/g,'_');
+    const qMatch=!q||s.title.toLowerCase().includes(q)||(s.users?.full_name||'').toLowerCase().includes(q);
+    return catMatch&&qMatch;
+  });
+  const grid=document.getElementById('browse-grid');
+  const empty=document.getElementById('browse-empty');
+  if(filtered.length===0){grid.classList.add('hidden');empty.classList.remove('hidden');}
+  else{grid.innerHTML=filtered.map(s=>skillCardHTML(s,true)).join('');grid.classList.remove('hidden');empty.classList.add('hidden');}
+}
+
+async function loadPublicBrowse(){
+  const skills=await fetchSkills();
+  document.getElementById('pub-browse-grid').innerHTML=skills.slice(0,8).map(s=>skillCardHTML(s,false)).join('');
+}
+
+async function loadLandingSkills(){
+  const skills=await fetchSkills();
+  document.getElementById('landing-skills').innerHTML=skills.slice(0,4).map(s=>skillCardHTML(s,false)).join('');
+}
+
+// ── skill modal ───────────────────────────────────────────────────────────────
+async function openSkill(id){
+  const s=allSkills.find(x=>x.id===id);if(!s)return;
+  const ini=initials(s.users?.full_name||'CU');
+  document.getElementById('modal-inner').innerHTML=`
+    <div style="display:flex;justify-content:space-between;margin-bottom:16px">
+      <span class="badge badge-purple">${s.category}</span>
+      <button onclick="closeModal()" style="background:none;border:none;font-size:20px;color:var(--g500);cursor:pointer;line-height:1">✕</button>
+    </div>
+    <h2 style="font-size:20px;font-weight:800;color:var(--g900);margin-bottom:6px">${s.title}</h2>
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
+      ${av(ini,40)}
+      <div><p style="font-weight:700;color:var(--g700)">${s.users?.full_name||'CU Student'}</p></div>
+      <div style="margin-left:auto">${stars(4.9)} <span style="font-size:12px;color:var(--g500)">(${s.review_count||0})</span></div>
+    </div>
+    <p style="font-size:14px;color:var(--g700);line-height:1.7;margin-bottom:18px">${s.description||''}</p>
+    <div style="background:var(--g50);border-radius:12px;padding:1rem;margin-bottom:18px">
+      <p style="font-size:12px;color:var(--g500);margin-bottom:4px">Hourly rate</p>
+      <p style="font-size:26px;font-weight:800;color:var(--pd)">₦${Number(s.price_per_hour).toLocaleString()}<span style="font-size:14px;font-weight:400;color:var(--g500)">/hr</span></p>
+    </div>
+    <button class="btn btn-pri btn-block" onclick="showBookingForm('${s.id}')">Book a session →</button>`;
+  document.getElementById('modal').classList.remove('hidden');
+}
+
+function showBookingForm(skillId){
+  const s=allSkills.find(x=>x.id===skillId);if(!s)return;
+  document.getElementById('modal-inner').innerHTML=`
+    <div style="display:flex;justify-content:space-between;margin-bottom:16px">
+      <h2 style="font-size:18px;font-weight:800;color:var(--g900)">Schedule your session</h2>
+      <button onclick="closeModal()" style="background:none;border:none;font-size:20px;color:var(--g500);cursor:pointer">✕</button>
+    </div>
+    <div class="field"><label>Date</label><input type="date" id="book-date" min="${new Date().toISOString().split('T')[0]}"/></div>
+    <div class="field"><label>Time</label><input type="time" id="book-time"/></div>
+    <div class="field"><label>Duration</label>
+      <select id="book-dur" onchange="updateFee(${s.price_per_hour})">
+        <option value="30">30 minutes</option><option value="60" selected>60 minutes</option>
+        <option value="90">90 minutes</option><option value="120">120 minutes</option>
+      </select>
+    </div>
+    <div class="fee-box" id="fee-box">
+      <div class="fee-row"><span>Session (60 min)</span><span>₦${Number(s.price_per_hour).toLocaleString()}</span></div>
+      <div class="fee-row" style="color:var(--g500)"><span>Platform fee (12%)</span><span>₦${Math.round(s.price_per_hour*.12).toLocaleString()}</span></div>
+      <div class="fee-total"><span>Total</span><span>₦${Math.round(s.price_per_hour*1.12).toLocaleString()}</span></div>
+    </div>
+    <div id="book-err" class="err-box hidden" style="margin-top:12px"></div>
+    <div style="display:flex;gap:10px;margin-top:16px">
+      <button class="btn btn-out" onclick="openSkill('${s.id}')" style="flex:1">← Back</button>
+      <button class="btn btn-pri" id="book-btn" onclick="confirmBooking('${s.id}')" style="flex:2;padding:12px">Confirm booking</button>
+    </div>`;
+}
+
+function updateFee(p){
+  const dur=Number(document.getElementById('book-dur').value);
+  const total=Math.round(p*dur/60);const fee=Math.round(total*.12);
+  document.getElementById('fee-box').innerHTML=`
+    <div class="fee-row"><span>Session (${dur} min)</span><span>₦${total.toLocaleString()}</span></div>
+    <div class="fee-row" style="color:var(--g500)"><span>Platform fee (12%)</span><span>₦${fee.toLocaleString()}</span></div>
+    <div class="fee-total"><span>Total</span><span>₦${(total+fee).toLocaleString()}</span></div>`;
+}
+
+async function confirmBooking(skillId){
+  const s=allSkills.find(x=>x.id===skillId);
+  const date=document.getElementById('book-date').value;
+  const time=document.getElementById('book-time').value;
+  const dur=Number(document.getElementById('book-dur').value);
+  if(!date||!time){showErr('book-err','Please pick a date and time.');return;}
+  setBtn('book-btn',true);
+  const total=Math.round(s.price_per_hour*dur/60);const fee=Math.round(total*.12);
+  const{error}=await sb.from('bookings').insert({
+    skill_id:s.id,student_id:currentUser.id,teacher_id:s.teacher_id,
+    scheduled_at:new Date(`${date}T${time}`).toISOString(),
+    duration_mins:dur,total_amount:total,platform_fee:fee,status:'pending'
+  });
+  setBtn('book-btn',false,'Confirm booking');
+  if(error){showErr('book-err','Something went wrong. Please try again.');return;}
+  document.getElementById('modal-inner').innerHTML=`
+    <div style="text-align:center;padding:1.5rem 0">
+      <div style="font-size:60px;margin-bottom:16px">🎉</div>
+      <h2 style="font-size:22px;font-weight:800;color:var(--g900);margin-bottom:8px">Booking confirmed!</h2>
+      <p style="font-size:14px;color:var(--g500);margin-bottom:24px">Your session with <strong>${s.users?.full_name||'your tutor'}</strong> has been requested. They'll confirm shortly.</p>
+      <button class="btn btn-pri btn-block" onclick="closeModal();showPage('bookings')">View my bookings</button>
+    </div>`;
+  showToast('🎉 Booking requested!');
+}
+
+function closeModal(e){if(!e||e.target===document.getElementById('modal'))document.getElementById('modal').classList.add('hidden');}
+
+// ── bookings ──────────────────────────────────────────────────────────────────
+async function loadBookings(){
+  document.getElementById('bookings-loading').style.display='block';
+  document.getElementById('bookings-list').innerHTML='';
+  document.getElementById('bookings-empty').classList.add('hidden');
+  const{data}=await sb.from('bookings')
+    .select('*,skills(title),users!bookings_teacher_id_fkey(full_name)')
+    .eq('student_id',currentUser.id).order('created_at',{ascending:false});
+  document.getElementById('bookings-loading').style.display='none';
+  if(!data||data.length===0){document.getElementById('bookings-empty').classList.remove('hidden');return;}
+  document.getElementById('bookings-list').innerHTML=data.map(b=>{
+    const ini=initials(b.users?.full_name||'CU');
+    const date=b.scheduled_at?new Date(b.scheduled_at).toLocaleString('en-NG',{dateStyle:'medium',timeStyle:'short'}):'TBD';
+    return`<div class="booking-item">
+      ${av(ini,44)}
+      <div style="flex:1;min-width:140px">
+        <p style="font-weight:800;font-size:15px;color:var(--g900)">${b.skills?.title||'Session'}</p>
+        <p style="font-size:13px;color:var(--g500)">with ${b.users?.full_name||'Tutor'} · ${date}</p>
+      </div>
+      <div style="display:flex;align-items:center;gap:12px">
+        ${pill(b.status)}
+        <span style="font-weight:800;color:var(--pd)">₦${Number(b.total_amount||0).toLocaleString()}</span>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ── list a skill ──────────────────────────────────────────────────────────────
+async function doListSkill(){
+  hideErr('list-err');
+  const title=document.getElementById('list-title').value.trim();
+  const cat=document.getElementById('list-cat').value;
+  const price=document.getElementById('list-price').value;
+  const desc=document.getElementById('list-desc').value.trim();
+  if(!title||!price){showErr('list-err','Please fill in the title and price.');return;}
+  if(Number(price)<100){showErr('list-err','Minimum price is ₦100/hr.');return;}
+  setBtn('list-btn',true);
+  const{error}=await sb.from('skills').insert({
+    teacher_id:currentUser.id,title,category:cat,
+    price_per_hour:Number(price),description:desc,is_active:true
+  });
+  setBtn('list-btn',false,'Publish listing →');
+  if(error){showErr('list-err','Error: '+error.message);return;}
+  showToast('✅ Skill listed successfully!');
+  document.getElementById('list-title').value='';
+  document.getElementById('list-price').value='';
+  document.getElementById('list-desc').value='';
+  showPage('dashboard');
+}
+
+// ── init ──────────────────────────────────────────────────────────────────────
+async function init(){
+  const{data:{session}}=await sb.auth.getSession();
+  if(session?.user){
+    currentUser=session.user;
+    await sb.from('users').upsert({
+      id:currentUser.id,email:currentUser.email,
+      full_name:currentUser.user_metadata?.full_name||''
+    });
+    showPage('dashboard');
+  }else{
+    showPage('landing');
+  }
+}
+init();
+</script>
+</body>
+</html>
