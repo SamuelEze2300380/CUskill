@@ -625,7 +625,7 @@ function skillCardHTML(s,clickable=true){
   const rating=s.avg_rating||4.8;const rv=s.review_count||0;
   return`<div class="skill-card" onclick="${clickable?`openSkill('${s.id}')`:'showPage(\'signup\')'}">
     <div style="display:flex;justify-content:space-between;align-items:flex-start">
-      <span class="badge badge-purple">${s.category}</span>
+      <span><span class="badge badge-purple">${s.category}</span>${currentUser&&s.teacher_id===currentUser.id?' <span class="badge badge-gold">Your skill</span>':''}</span>
       <span style="font-size:15px;font-weight:800;color:var(--pd)">₦${Number(s.price_per_hour).toLocaleString()}<span style="font-size:11px;font-weight:400;color:var(--g500)">/hr</span></span>
     </div>
     <p style="font-weight:800;font-size:15px;color:var(--g900);line-height:1.3">${s.title}</p>
@@ -705,12 +705,15 @@ async function openSkill(id){
       <p style="font-size:12px;color:var(--g500);margin-bottom:4px">Hourly rate</p>
       <p style="font-size:26px;font-weight:800;color:var(--pd)">₦${Number(s.price_per_hour).toLocaleString()}<span style="font-size:14px;font-weight:400;color:var(--g500)">/hr</span></p>
     </div>
-    <button class="btn btn-pri btn-block" onclick="showBookingForm('${s.id}')">Book a session →</button>`;
+    ${currentUser&&s.teacher_id===currentUser.id
+      ?`<div style="background:var(--pl);color:var(--pd);border-radius:10px;padding:12px;font-size:13px;font-weight:600;text-align:center">This is your own skill, so you can't book it. Other students will see the booking button.</div>`
+      :`<button class="btn btn-pri btn-block" onclick="showBookingForm('${s.id}')">Book a session →</button>`}`;
   document.getElementById('modal').classList.remove('hidden');
 }
 
 function showBookingForm(skillId){
   const s=allSkills.find(x=>x.id===skillId);if(!s)return;
+  if(currentUser&&s.teacher_id===currentUser.id){showToast("You can't book your own skill");closeModal();return;}
   document.getElementById('modal-inner').innerHTML=`
     <div style="display:flex;justify-content:space-between;margin-bottom:16px">
       <h2 style="font-size:18px;font-weight:800;color:var(--g900)">Schedule your session</h2>
@@ -747,6 +750,7 @@ function updateFee(p){
 
 async function confirmBooking(skillId){
   const s=allSkills.find(x=>x.id===skillId);
+  if(currentUser&&s.teacher_id===currentUser.id){showErr('book-err',"You can't book your own skill.");return;}
   const date=document.getElementById('book-date').value;
   const time=document.getElementById('book-time').value;
   const dur=Number(document.getElementById('book-dur').value);
