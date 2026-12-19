@@ -95,6 +95,7 @@ body{font-family:Inter,system-ui,sans-serif;background:var(--g50);color:var(--g9
     <button class="nav-btn" id="nav-dashboard" onclick="showPage('dashboard')">🏠 Home</button>
     <button class="nav-btn" id="nav-browse" onclick="showPage('browse')">🔍 Explore</button>
     <button class="nav-btn" id="nav-bookings" onclick="showPage('bookings')">📅 Bookings</button>
+    <button class="nav-btn" id="nav-requests" onclick="showPage('requests')">📥 Requests<span id="req-badge" class="hidden" style="background:var(--red);color:#fff;border-radius:10px;font-size:10px;padding:1px 6px;margin-left:5px;font-weight:800">0</span></button>
     <button class="nav-btn" id="nav-list" onclick="showPage('list')">📚 Teach</button>
     <button class="nav-btn" onclick="signOut()">Sign out</button>
   </div>
@@ -351,6 +352,14 @@ body{font-family:Inter,system-ui,sans-serif;background:var(--g50);color:var(--g9
 </div>
 
 <!-- ═══════════════════════════════════════ BOOKINGS ════════════════════ -->
+<div id="page-requests" class="hidden page">
+  <h1 style="font-size:22px;font-weight:800;margin-bottom:4px">Session requests</h1>
+  <p style="font-size:14px;color:var(--g500);margin-bottom:22px">Students who want to learn from you</p>
+  <div id="requests-loading" style="color:var(--g500);font-size:14px">Loading…</div>
+  <div id="requests-list" style="display:flex;flex-direction:column;gap:12px"></div>
+  <div id="requests-empty" class="hidden" style="color:var(--g500);font-size:14px">No requests yet. Once students book your skills, they'll show up here. <a href="#" onclick="showPage('list')" style="color:var(--p);font-weight:700">List a skill →</a></div>
+</div>
+
 <div id="page-bookings" class="hidden page">
   <h1 style="font-size:22px;font-weight:800;margin-bottom:4px">My bookings</h1>
   <p style="font-size:14px;color:var(--g500);margin-bottom:22px">Sessions you've requested as a student</p>
@@ -429,7 +438,7 @@ function otpKey(e,el,idx,wrapId='otp-wrap'){
 }
 
 // ── routing ──────────────────────────────────────────────────────────────────
-const AUTH_PAGES=['dashboard','browse','bookings','list'];
+const AUTH_PAGES=['dashboard','browse','bookings','requests','list'];
 function showPage(page){
   document.querySelectorAll('[id^="page-"]').forEach(e=>e.classList.add('hidden'));
   document.getElementById('app-nav').classList.add('hidden');
@@ -446,6 +455,8 @@ function showPage(page){
   if(page==='browse')loadBrowse();
   if(page==='browse-public')loadPublicBrowse();
   if(page==='bookings')loadBookings();
+  if(page==='requests')loadRequests();
+  if(AUTH_PAGES.includes(page))updateRequestBadge();
   if(page==='dashboard')loadDashboard();
   if(page==='landing')loadLandingSkills();
 }
@@ -617,6 +628,9 @@ async function loadDashboard(){
   document.getElementById('stat-bookings').textContent=bc||0;
   const{count:sc}=await sb.from('skills').select('*',{count:'exact',head:true}).eq('teacher_id',currentUser.id);
   document.getElementById('stat-skills').textContent=sc||0;
+  const{data:done}=await sb.from('bookings').select('total_amount').eq('teacher_id',currentUser.id).eq('status','completed');
+  const earned=(done||[]).reduce((a,b)=>a+Number(b.total_amount||0),0);
+  document.getElementById('stat-earned').textContent='₦'+earned.toLocaleString();
 }
 
 // ── skills ───────────────────────────────────────────────────────────────────
@@ -798,9 +812,69 @@ async function loadBookings(){
       <div style="display:flex;align-items:center;gap:12px">
         ${pill(b.status)}
         <span style="font-weight:800;color:var(--pd)">₦${Number(b.total_amount||0).toLocaleString()}</span>
+        ${['pending','confirmed'].includes(b.status)?`<button class="btn btn-ghost" style="padding:5px 10px;font-size:12px;color:var(--red)" onclick="setBookingStatus('${b.id}','cancelled','bookings')">Cancel</button>`:''}
       </div>
     </div>`;
   }).join('');
+}
+
+// ── teacher requests ──────────────────────────────────────────────────────────
+async function updateRequestBadge(){
+  if(!currentUser)return;
+  const{count}=await sb.from('bookings').select('*',{count:'exact',head:true}).eq('teacher_id',currentUser.id).eq('status','pending');
+  const b=document.getElementById('req-badge');
+  if(!b)return;
+  b.textContent=count||0;
+  b.classList.toggle('hidden',!count);
+}
+
+async function loadRequests(){
+  document.getElementById('requests-loading').style.display='block';
+  document.getElementById('requests-list').innerHTML='';
+  document.getElementById('requests-empty').classList.add('hidden');
+  const{data,error}=await sb.from('bookings')
+    .select('*,skills(title),student:users!bookings_student_id_fkey(full_name,email)')
+    .eq('teacher_id',currentUser.id).order('created_at',{ascending:false});
+  document.getElementById('requests-loading').style.display='none';
+  if(error){document.getElementById('requests-list').innerHTML=`<div class="err-box">Couldn't load requests: ${error.message}</div>`;return;}
+  if(!data||data.length===0){document.getElementById('requests-empty').classList.remove('hidden');return;}
+  // pending first, then the rest
+  const order={pending:0,confirmed:1,completed:2,cancelled:3};
+  data.sort((a,b)=>(order[a.status]-order[b.status])||(new Date(b.created_at)-new Date(a.created_at)));
+  document.getElementById('requests-list').innerHTML=data.map(b=>{
+    const name=b.student?.full_name||'A student';
+    const date=b.scheduled_at?new Date(b.scheduled_at).toLocaleString('en-NG',{dateStyle:'medium',timeStyle:'short'}):'TBD';
+    let actions='';
+    if(b.status==='pending') actions=`
+      <button class="btn btn-pri" style="padding:7px 16px;font-size:13px" onclick="setBookingStatus('${b.id}','confirmed','requests')">Accept</button>
+      <button class="btn btn-out" style="padding:7px 16px;font-size:13px;border-color:var(--red);color:var(--red)" onclick="setBookingStatus('${b.id}','cancelled','requests')">Decline</button>`;
+    else if(b.status==='confirmed') actions=`
+      <button class="btn btn-pri" style="padding:7px 16px;font-size:13px" onclick="setBookingStatus('${b.id}','completed','requests')">Mark completed</button>
+      <button class="btn btn-ghost" style="padding:7px 12px;font-size:13px;color:var(--red)" onclick="setBookingStatus('${b.id}','cancelled','requests')">Cancel</button>`;
+    return`<div class="booking-item" style="align-items:flex-start">
+      ${av(initials(name),44)}
+      <div style="flex:1;min-width:180px">
+        <p style="font-weight:800;font-size:15px;color:var(--g900)">${b.skills?.title||'Session'}</p>
+        <p style="font-size:13px;color:var(--g700);margin-top:2px"><strong>${name}</strong> · ${date} · ${b.duration_mins} min</p>
+        ${b.status==='confirmed'&&b.student?.email?`<p style="font-size:12px;color:var(--g500);margin-top:2px">Contact: ${b.student.email}</p>`:''}
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">${actions}</div>
+      </div>
+      <div style="text-align:right">
+        ${pill(b.status)}
+        <p style="font-weight:800;color:var(--pd);margin-top:6px">₦${Number(b.total_amount||0).toLocaleString()}</p>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+async function setBookingStatus(id,status,returnTo){
+  const msgs={confirmed:'✅ Request accepted',cancelled:'Booking cancelled',completed:'🎉 Marked as completed'};
+  if(status==='cancelled'&&!confirm('Are you sure you want to cancel this booking?'))return;
+  const{error}=await sb.from('bookings').update({status}).eq('id',id);
+  if(error){showToast('Something went wrong. Please try again.');return;}
+  showToast(msgs[status]||'Updated');
+  if(returnTo==='requests')loadRequests();else loadBookings();
+  updateRequestBadge();
 }
 
 // ── list a skill ──────────────────────────────────────────────────────────────
