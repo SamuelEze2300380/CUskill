@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
 <title>CU Skill — Covenant University</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://js.paystack.co/v2/inline.js"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 :root{
@@ -396,6 +397,9 @@ const sb=createClient(
   'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBmaHR6aXNvcWFjeGNvb2Z2Z2t3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMTM1NTUsImV4cCI6MjA5NzY4OTU1NX0.KVHIN-Jqgo5chKTaBRS_Fynut9vZyMLxzMlVjScoyyI'
 );
 
+// Paste your Paystack PUBLIC key here (starts with pk_test_ or pk_live_). Never put the secret key in this file.
+const PAYSTACK_PUBLIC_KEY='pk_test_ee2aa5ac203ae832b7ac28f95f667efd38f28751';
+
 let currentUser=null;
 let allSkills=[];
 let activeCat='All';
@@ -628,8 +632,8 @@ async function loadDashboard(){
   document.getElementById('stat-bookings').textContent=bc||0;
   const{count:sc}=await sb.from('skills').select('*',{count:'exact',head:true}).eq('teacher_id',currentUser.id);
   document.getElementById('stat-skills').textContent=sc||0;
-  const{data:done}=await sb.from('bookings').select('total_amount').eq('teacher_id',currentUser.id).eq('status','completed');
-  const earned=(done||[]).reduce((a,b)=>a+Number(b.total_amount||0),0);
+  const{data:done}=await sb.from('bookings').select('total_amount,platform_fee').eq('teacher_id',currentUser.id).eq('status','completed');
+  const earned=(done||[]).reduce((a,b)=>a+Number(b.total_amount||0)-Number(b.platform_fee||0),0);
   document.getElementById('stat-earned').textContent='₦'+earned.toLocaleString();
 }
 
@@ -742,9 +746,8 @@ function showBookingForm(skillId){
       </select>
     </div>
     <div class="fee-box" id="fee-box">
-      <div class="fee-row"><span>Session (60 min)</span><span>₦${Number(s.price_per_hour).toLocaleString()}</span></div>
-      <div class="fee-row" style="color:var(--g500)"><span>Platform fee (12%)</span><span>₦${Math.round(s.price_per_hour*.12).toLocaleString()}</span></div>
-      <div class="fee-total"><span>Total</span><span>₦${Math.round(s.price_per_hour*1.12).toLocaleString()}</span></div>
+      <div class="fee-total" style="border-top:none;padding-top:0;margin-top:0"><span>You pay (60 min)</span><span>₦${Number(s.price_per_hour).toLocaleString()}</span></div>
+      <p style="font-size:11px;color:var(--g500);margin-top:6px">Includes CU Skill's 12% service fee. You only pay after the teacher accepts your request.</p>
     </div>
     <div id="book-err" class="err-box hidden" style="margin-top:12px"></div>
     <div style="display:flex;gap:10px;margin-top:16px">
@@ -757,9 +760,8 @@ function updateFee(p){
   const dur=Number(document.getElementById('book-dur').value);
   const total=Math.round(p*dur/60);const fee=Math.round(total*.12);
   document.getElementById('fee-box').innerHTML=`
-    <div class="fee-row"><span>Session (${dur} min)</span><span>₦${total.toLocaleString()}</span></div>
-    <div class="fee-row" style="color:var(--g500)"><span>Platform fee (12%)</span><span>₦${fee.toLocaleString()}</span></div>
-    <div class="fee-total"><span>Total</span><span>₦${(total+fee).toLocaleString()}</span></div>`;
+    <div class="fee-total" style="border-top:none;padding-top:0;margin-top:0"><span>You pay (${dur} min)</span><span>₦${total.toLocaleString()}</span></div>
+    <p style="font-size:11px;color:var(--g500);margin-top:6px">Includes CU Skill's 12% service fee. You only pay after the teacher accepts your request.</p>`;
 }
 
 async function confirmBooking(skillId){
@@ -781,8 +783,8 @@ async function confirmBooking(skillId){
   document.getElementById('modal-inner').innerHTML=`
     <div style="text-align:center;padding:1.5rem 0">
       <div style="font-size:60px;margin-bottom:16px">🎉</div>
-      <h2 style="font-size:22px;font-weight:800;color:var(--g900);margin-bottom:8px">Booking confirmed!</h2>
-      <p style="font-size:14px;color:var(--g500);margin-bottom:24px">Your session with <strong>${s.users?.full_name||'your tutor'}</strong> has been requested. They'll confirm shortly.</p>
+      <h2 style="font-size:22px;font-weight:800;color:var(--g900);margin-bottom:8px">Request sent!</h2>
+      <p style="font-size:14px;color:var(--g500);margin-bottom:24px">Your session with <strong>${s.users?.full_name||'your tutor'}</strong> has been requested. Once they accept, you'll see a Pay button in My Bookings.</p>
       <button class="btn btn-pri btn-block" onclick="closeModal();showPage('bookings')">View my bookings</button>
     </div>`;
   showToast('🎉 Booking requested!');
@@ -791,31 +793,81 @@ async function confirmBooking(skillId){
 function closeModal(e){if(!e||e.target===document.getElementById('modal'))document.getElementById('modal').classList.add('hidden');}
 
 // ── bookings ──────────────────────────────────────────────────────────────────
+let myBookings=[];
+const paymentsOf=b=>[].concat(b.payments||[]);
+const isPaid=b=>paymentsOf(b).some(p=>p.status==='paid');
+
 async function loadBookings(){
   document.getElementById('bookings-loading').style.display='block';
   document.getElementById('bookings-list').innerHTML='';
   document.getElementById('bookings-empty').classList.add('hidden');
   const{data}=await sb.from('bookings')
-    .select('*,skills(title),users!bookings_teacher_id_fkey(full_name)')
+    .select('*,skills(title),users!bookings_teacher_id_fkey(full_name,email),payments(status)')
     .eq('student_id',currentUser.id).order('created_at',{ascending:false});
   document.getElementById('bookings-loading').style.display='none';
+  myBookings=data||[];
   if(!data||data.length===0){document.getElementById('bookings-empty').classList.remove('hidden');return;}
   document.getElementById('bookings-list').innerHTML=data.map(b=>{
     const ini=initials(b.users?.full_name||'CU');
     const date=b.scheduled_at?new Date(b.scheduled_at).toLocaleString('en-NG',{dateStyle:'medium',timeStyle:'short'}):'TBD';
+    const paid=isPaid(b);
+    const amt='₦'+Number(b.total_amount||0).toLocaleString();
+    let note='',action='';
+    if(paid){
+      action='<span class="badge badge-green">Paid ✓</span>';
+      note=b.users?.email&&b.status!=='completed'?`<p style="font-size:12px;color:var(--pd);margin-top:4px">Contact your tutor: <strong>${b.users.email}</strong></p>`:'';
+    } else if(b.status==='confirmed'){
+      action=`<button class="btn btn-pri" style="padding:6px 14px;font-size:13px" onclick="payBooking('${b.id}')">Pay ${amt}</button>`;
+      note='<p style="font-size:12px;color:var(--pd);margin-top:4px">🎉 Accepted! Pay now to lock in your session.</p>';
+    } else if(b.status==='pending'){
+      note='<p style="font-size:12px;color:var(--g500);margin-top:4px">Waiting for your tutor to accept…</p>';
+    }
+    const canCancel=!paid&&['pending','confirmed'].includes(b.status);
     return`<div class="booking-item">
       ${av(ini,44)}
-      <div style="flex:1;min-width:140px">
+      <div style="flex:1;min-width:160px">
         <p style="font-weight:800;font-size:15px;color:var(--g900)">${b.skills?.title||'Session'}</p>
         <p style="font-size:13px;color:var(--g500)">with ${b.users?.full_name||'Tutor'} · ${date}</p>
+        ${note}
       </div>
-      <div style="display:flex;align-items:center;gap:12px">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
         ${pill(b.status)}
-        <span style="font-weight:800;color:var(--pd)">₦${Number(b.total_amount||0).toLocaleString()}</span>
-        ${['pending','confirmed'].includes(b.status)?`<button class="btn btn-ghost" style="padding:5px 10px;font-size:12px;color:var(--red)" onclick="setBookingStatus('${b.id}','cancelled','bookings')">Cancel</button>`:''}
+        <span style="font-weight:800;color:var(--pd)">${amt}</span>
+        ${action}
+        ${canCancel?`<button class="btn btn-ghost" style="padding:5px 10px;font-size:12px;color:var(--red)" onclick="setBookingStatus('${b.id}','cancelled','bookings')">Cancel</button>`:''}
       </div>
     </div>`;
   }).join('');
+}
+
+// ── pay with Paystack ─────────────────────────────────────────────────────────
+async function payBooking(id){
+  if(PAYSTACK_PUBLIC_KEY.includes('PASTE')){showToast('Payments are not switched on yet');return;}
+  const b=myBookings.find(x=>x.id===id);if(!b)return;
+  if(typeof PaystackPop==='undefined'){showToast('Payment window could not load. Check your connection.');return;}
+  const popup=new PaystackPop();
+  popup.newTransaction({
+    key:PAYSTACK_PUBLIC_KEY,
+    email:currentUser.email,
+    amount:Math.round(Number(b.total_amount)*100),
+    currency:'NGN',
+    metadata:{booking_id:id},
+    onSuccess:async(tx)=>{
+      showToast('Confirming your payment…',6000);
+      try{
+        const{data:{session}}=await sb.auth.getSession();
+        const r=await fetch('/api/verify-payment',{
+          method:'POST',
+          headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},
+          body:JSON.stringify({reference:tx.reference,bookingId:id})
+        });
+        const j=await r.json();
+        showToast(j.ok?'✅ Payment received! Your session is locked in.':(j.error||'Could not confirm payment.'),5000);
+      }catch(e){showToast('Payment made. If it does not show up in a minute, refresh the page.',6000);}
+      loadBookings();
+    },
+    onCancel:()=>showToast('Payment cancelled')
+  });
 }
 
 // ── teacher requests ──────────────────────────────────────────────────────────
@@ -833,35 +885,42 @@ async function loadRequests(){
   document.getElementById('requests-list').innerHTML='';
   document.getElementById('requests-empty').classList.add('hidden');
   const{data,error}=await sb.from('bookings')
-    .select('*,skills(title),student:users!bookings_student_id_fkey(full_name,email)')
+    .select('*,skills(title),student:users!bookings_student_id_fkey(full_name,email),payments(status)')
     .eq('teacher_id',currentUser.id).order('created_at',{ascending:false});
   document.getElementById('requests-loading').style.display='none';
   if(error){document.getElementById('requests-list').innerHTML=`<div class="err-box">Couldn't load requests: ${error.message}</div>`;return;}
   if(!data||data.length===0){document.getElementById('requests-empty').classList.remove('hidden');return;}
-  // pending first, then the rest
   const order={pending:0,confirmed:1,completed:2,cancelled:3};
   data.sort((a,b)=>(order[a.status]-order[b.status])||(new Date(b.created_at)-new Date(a.created_at)));
   document.getElementById('requests-list').innerHTML=data.map(b=>{
     const name=b.student?.full_name||'A student';
     const date=b.scheduled_at?new Date(b.scheduled_at).toLocaleString('en-NG',{dateStyle:'medium',timeStyle:'short'}):'TBD';
-    let actions='';
-    if(b.status==='pending') actions=`
+    const paid=isPaid(b);
+    const earn=Number(b.total_amount||0)-Number(b.platform_fee||0);
+    let actions='',note='';
+    if(b.status==='pending'){
+      actions=`
       <button class="btn btn-pri" style="padding:7px 16px;font-size:13px" onclick="setBookingStatus('${b.id}','confirmed','requests')">Accept</button>
       <button class="btn btn-out" style="padding:7px 16px;font-size:13px;border-color:var(--red);color:var(--red)" onclick="setBookingStatus('${b.id}','cancelled','requests')">Decline</button>`;
-    else if(b.status==='confirmed') actions=`
-      <button class="btn btn-pri" style="padding:7px 16px;font-size:13px" onclick="setBookingStatus('${b.id}','completed','requests')">Mark completed</button>
-      <button class="btn btn-ghost" style="padding:7px 12px;font-size:13px;color:var(--red)" onclick="setBookingStatus('${b.id}','cancelled','requests')">Cancel</button>`;
+    } else if(b.status==='confirmed'&&!paid){
+      note='<p style="font-size:12px;color:#92400E;margin-top:6px">⏳ Accepted. Waiting for the student to pay.</p>';
+      actions=`<button class="btn btn-ghost" style="padding:7px 12px;font-size:13px;color:var(--red)" onclick="setBookingStatus('${b.id}','cancelled','requests')">Cancel</button>`;
+    } else if(b.status==='confirmed'&&paid){
+      note=`<p style="font-size:12px;color:var(--green);margin-top:6px;font-weight:600">💰 Paid. Contact the student: ${b.student?.email||''}</p>`;
+      actions=`<button class="btn btn-pri" style="padding:7px 16px;font-size:13px" onclick="setBookingStatus('${b.id}','completed','requests')">Mark completed</button>`;
+    }
     return`<div class="booking-item" style="align-items:flex-start">
       ${av(initials(name),44)}
       <div style="flex:1;min-width:180px">
         <p style="font-weight:800;font-size:15px;color:var(--g900)">${b.skills?.title||'Session'}</p>
         <p style="font-size:13px;color:var(--g700);margin-top:2px"><strong>${name}</strong> · ${date} · ${b.duration_mins} min</p>
-        ${b.status==='confirmed'&&b.student?.email?`<p style="font-size:12px;color:var(--g500);margin-top:2px">Contact: ${b.student.email}</p>`:''}
+        ${note}
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">${actions}</div>
       </div>
       <div style="text-align:right">
         ${pill(b.status)}
-        <p style="font-weight:800;color:var(--pd);margin-top:6px">₦${Number(b.total_amount||0).toLocaleString()}</p>
+        <p style="font-weight:800;color:var(--pd);margin-top:6px">You earn ₦${earn.toLocaleString()}</p>
+        <p style="font-size:11px;color:var(--g500)">after 12% fee</p>
       </div>
     </div>`;
   }).join('');
@@ -870,6 +929,7 @@ async function loadRequests(){
 async function setBookingStatus(id,status,returnTo){
   const msgs={confirmed:'✅ Request accepted',cancelled:'Booking cancelled',completed:'🎉 Marked as completed'};
   if(status==='cancelled'&&!confirm('Are you sure you want to cancel this booking?'))return;
+  if(status==='cancelled'){const{data:pp}=await sb.from('payments').select('id').eq('booking_id',id);if(pp&&pp.length){showToast('This booking is already paid. Please contact support to cancel and refund.',5000);return;}}
   const{error}=await sb.from('bookings').update({status}).eq('id',id);
   if(error){showToast('Something went wrong. Please try again.');return;}
   showToast(msgs[status]||'Updated');
